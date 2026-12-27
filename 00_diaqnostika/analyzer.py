@@ -75,15 +75,28 @@ class TransactionAnalyzer:
 
     def by_category(self):
         """{kateqoriya: xalis məbləğ}"""
-        raise NotImplementedError
+        totals = {}
+        for row in self.transactions:
+            category = row["category"]
+            totals[category] = totals.get(category, 0.0) + row["amount"]
+        return totals
 
     def top_customers(self, n=5):
         """[(customer_id, xalis məbləğ), ...] böyükdən kiçiyə"""
-        raise NotImplementedError
+        totals = {}
+        for row in self.transactions:
+            customer_id = row["customer_id"]
+            totals[customer_id] = totals.get(customer_id, 0.0) + row["amount"]
+        ranked = sorted(totals.items(), key=lambda item: item[1], reverse=True)
+        return ranked[:n]
 
     def by_month(self):
         """{'YYYY-MM': xalis məbləğ}"""
-        raise NotImplementedError
+        totals = {}
+        for row in self.transactions:
+            month = row["date"][:7]
+            totals[month] = totals.get(month, 0.0) + row["amount"]
+        return totals
 
 
 if __name__ == "__main__":
