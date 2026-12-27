@@ -2,6 +2,8 @@
 
 Metod adlarını dəyişmə: yoxla.py və sql_yukle.py onları çağırır.
 """
+import csv
+from datetime import datetime
 from pathlib import Path
 
 DATA = Path(__file__).parent / "data"
@@ -19,7 +21,12 @@ class TransactionAnalyzer:
 
     def load(self):
         """Hər iki faylı oxu, self.raw və self.customers doldur."""
-        raise NotImplementedError
+        # DictReader sütun adlarını açar kimi saxlayan lüğətlər qaytarır.
+        with open(self.customers_path, encoding="utf-8") as f:
+            self.customers = list(csv.DictReader(f))
+
+        with open(self.transactions_path, encoding="utf-8") as f:
+            self.raw = list(csv.DictReader(f))
 
     def clean(self):
         """TAPSIRIQ.md qaydaları ilə təmizlə.
@@ -27,7 +34,44 @@ class TransactionAnalyzer:
         self.customers, self.transactions, self.duplicates, self.invalid doldurulur.
         date 'YYYY-MM-DD' mətnidir, amount float-dır.
         """
-        raise NotImplementedError
+        # Şəhərlərdə kənar boşluqları sil və ilk hərfi böyük yaz.
+        for customer in self.customers:
+            customer["city"] = customer["city"].strip().capitalize()
+
+        # clean() yenidən çağırılanda əvvəlki nəticələr təkrarlanmasın.
+        self.transactions = []
+        self.duplicates = 0
+        self.invalid = 0
+        seen_ids = set()
+
+        for row in self.raw:
+            transaction_id = row["transaction_id"]
+            if transaction_id in seen_ids:
+                self.duplicates += 1
+                continue
+            seen_ids.add(transaction_id)
+
+            # Valyuta yazısını və minlik vergülünü sil, sonra float-a çevir.
+            amount_text = row["amount"].replace("AZN", "").replace(",", "").strip()
+            try:
+                amount = float(amount_text)
+            except ValueError:
+                self.invalid += 1
+                continue
+
+            # Hər iki tarix yazılışını eyni YYYY-MM-DD formasına sal.
+            date_text = row["date"].strip()
+            date_format = "%d.%m.%Y" if "." in date_text else "%Y-%m-%d"
+            clean_date = datetime.strptime(date_text, date_format).strftime("%Y-%m-%d")
+            category = row["category"].strip().capitalize()
+
+            # Xam sətri dəyişmədən təmiz dəyərlərlə yeni lüğət əlavə et.
+            self.transactions.append({
+                **row,
+                "date": clean_date,
+                "category": category,
+                "amount": amount,
+            })
 
     def by_category(self):
         """{kateqoriya: xalis məbləğ}"""
